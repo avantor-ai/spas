@@ -1,0 +1,13 @@
+# Настройки для хостинга Render (бесплатный тариф).
+# Render берёт этот файл из репозитория на GitHub: New → Blueprint.
+services:
+  - type: web
+    name: spas
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
