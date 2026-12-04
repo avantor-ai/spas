@@ -113,8 +113,9 @@ button:disabled { opacity: 0.45; cursor: default; }
 .talon .left .suit-badge { height: 18px; min-width: 18px; font-size: 13px; }
 
 .hand { position: absolute; left: 0; right: 0; bottom: 84px; height: calc(var(--cw) * 1.4 + 26px); display: flex; justify-content: center; z-index: 6; }
-.hcard { position: relative; border: none; background: none; padding: 0; margin: 0 calc(var(--cw) * -0.2); transform: translateY(calc(var(--a) * 5px)) rotate(calc(var(--d) * 6deg)); transform-origin: 50% 130%; transition: transform .15s; }
-.hcard.sel { transform: translateY(calc(var(--a) * 5px - 22px)) rotate(calc(var(--d) * 6deg)); }
+.hand { --step: min(calc(var(--cw) * .64), calc((86cqw - var(--cw)) / max(var(--n) - 1, 1))); }
+.hcard { position: relative; border: none; background: none; padding: 0; margin: 0 calc((var(--cw) - var(--step)) / -2); transform: translateY(calc(var(--a) * 4px)) rotate(calc(var(--d) * 4deg)); transform-origin: 50% 130%; transition: transform .15s; }
+.hcard.sel { transform: translateY(calc(var(--a) * 4px - 22px)) rotate(calc(var(--d) * 4deg)); }
 .hcard.sel .card { box-shadow: 0 0 0 3px var(--gold), 0 4px 10px rgba(0,0,0,.4); }
 .hand:not(.active) .hcard { cursor: default; }
 
@@ -188,9 +189,18 @@ button:disabled { opacity: 0.45; cursor: default; }
 .lobby .sub { margin: 4px 0; }
 .seats .seat.mine { background: rgba(255,204,51,.12); border-radius: 8px; padding-left: 6px; }
 .seat-actions { display: flex; gap: 6px; flex: 0 0 auto; }
-.small { padding: 6px 10px; border-radius: 9px; border: 1px solid rgba(255,255,255,.35); background: rgba(0,0,0,.25); color: #fff; font-size: 13px; }
+.btn-sm { padding: 6px 10px; border-radius: 9px; border: 1px solid rgba(255,255,255,.35); background: rgba(0,0,0,.25); color: #fff; font-size: 13px; }
 .team { font-style: normal; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 6px; margin-right: 8px; }
 .team.t0 { background: var(--gold); color: #3b2a00; }
 .team.t1 { background: var(--blue); color: #fff; }
 .setup .banner { background: rgba(0,0,0,.3); padding: 10px; border-radius: 10px; text-align: center; }
 .offline-badge { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); background: #c62828; color: #fff; padding: 6px 12px; border-radius: 10px; font-size: 13px; z-index: 30; }
+
+/* ── Правки стола для телефона ── */
+.play .cards { border-radius: 6px; }
+.play .cards.glow { box-shadow: 0 0 0 3px var(--gold); }
+.trick-label { text-align: center; margin-bottom: 4px; }
+.trick-label span { font-size: 11px; font-weight: 700; background: rgba(0,0,0,.35); border-radius: 8px; padding: 1px 8px; }
+.bubble { top: -26px; z-index: 4; }
+.minifan img { left: 10px; }
+.tags span.dealer, .mybar span.dealer { background: #fff; color: #1b5e20; font-weight: 700; }

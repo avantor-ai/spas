@@ -55,6 +55,7 @@ const ru = {
   tookTrick: 'Взятку забрал(а) {name}',
   tookTrickMe: 'Взятка ваша',
   trumpChanged: '{name} открыл(а) новый козырь:',
+  newTrump: 'новый козырь:',
   youRevealed: 'Вы открыли новый козырь:',
   earlier: 'ранее: {n} карт',
   passTo: 'Передайте устройство',

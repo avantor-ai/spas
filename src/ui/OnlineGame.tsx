@@ -145,13 +145,13 @@ function Lobby({ o, onExit }: { o: Online; onExit: () => void }) {
               </span>
               <span className="seat-actions">
                 {s.kind === 'empty' && !mine && (
-                  <button className="small" onClick={() => o.send({ t: 'sit', seat: i })}>{t('sitHere')}</button>
+                  <button className="btn-sm" onClick={() => o.send({ t: 'sit', seat: i })}>{t('sitHere')}</button>
                 )}
                 {you.host && s.kind === 'empty' && (
-                  <button className="small" onClick={() => o.send({ t: 'bot', seat: i, on: true })}>+ {t('bot')}</button>
+                  <button className="btn-sm" onClick={() => o.send({ t: 'bot', seat: i, on: true })}>+ {t('bot')}</button>
                 )}
                 {you.host && s.kind === 'bot' && (
-                  <button className="small" onClick={() => o.send({ t: 'bot', seat: i, on: false })}>{t('removeBot')}</button>
+                  <button className="btn-sm" onClick={() => o.send({ t: 'bot', seat: i, on: false })}>{t('removeBot')}</button>
                 )}
               </span>
             </div>

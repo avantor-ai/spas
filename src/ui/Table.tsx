@@ -5,7 +5,7 @@ import {
 } from '../engine';
 import { type BackKind, backUrl } from './backs';
 import { t } from './i18n';
-import { DEAL_STEP, FLY_MS, drawDelay } from '../shared/timing';
+import { COLLECT_MS, DEAL_STEP, FLY_MS, drawDelay } from '../shared/timing';
 
 /** Где лежит прикуп (откуда летят карты добора). */
 const TALON_POS: [number, number] = [9, 56];
@@ -56,8 +56,8 @@ interface Props {
 function seatPositions(k: number): [number, number][] {
   switch (k) {
     case 1: return [[50, 9]];
-    case 2: return [[13, 24], [87, 24]];
-    case 3: return [[11, 30], [50, 9], [89, 30]];
+    case 2: return [[14, 24], [86, 24]];
+    case 3: return [[13, 30], [50, 9], [87, 30]];
     case 4: return [[11, 40], [26, 12], [74, 12], [89, 40]];
     default: return [[10, 34], [20, 12], [50, 7], [80, 12], [90, 34]];
   }
@@ -205,9 +205,15 @@ export function Table({ view: v, names, back, onMove, onMenu, error }: Props) {
   const topIndex = shownPlays.findLastIndex((q) => q.player === topPlayer && q.kind !== 'cover');
   const lastPlay = trick?.plays.at(-1);
 
+  // «взятку забрал …» показываем, пока карты уходят со стола
+  const [noteDone, setNoteDone] = useState(-1);
+  useEffect(() => {
+    if (!collecting) return;
+    const id = setTimeout(() => setNoteDone(tricksDone), COLLECT_MS + 400);
+    return () => clearTimeout(id);
+  }, [collecting, tricksDone]);
   let note = '';
-  if (trick && trick.circle > 1) note = t('circle', { n: trick.circle });
-  else if (collecting) note = r.lastTrick!.winner === me ? t('tookTrickMe') : t('tookTrick', { name: names[r.lastTrick!.winner] });
+  if (collecting && noteDone !== tricksDone) note = r.lastTrick!.winner === me ? t('tookTrickMe') : t('tookTrick', { name: names[r.lastTrick!.winner] });
 
   const bubble = (seat: number) =>
     lastPlay && lastPlay.player === seat ? (
@@ -244,13 +250,13 @@ export function Table({ view: v, names, back, onMove, onMenu, error }: Props) {
             <div className="name">{names[s]}</div>
             {turn && <div className="thinking">{t('thinks')}</div>}
             <div className="tags">
-              {r.dealer === s && <span>{t('dealer')}</span>}
+              {r.dealer === s && <span className="dealer">{t('dealer')}</span>}
               {trick && trick.inTheme.includes(s) && <span className="hot">{t('inTheme')}</span>}
             </div>
             <div className="minifan">
               {Array.from({ length: Math.min(count, 6) }, (_, k) => {
                 const d = k - (Math.min(count, 6) - 1) / 2;
-                return <img key={k} src={backUrl(back)} alt="" style={{ transform: `translateX(${d * 7}px) rotate(${d * 12}deg)` }} />;
+                return <img key={k} src={backUrl(back)} alt="" style={{ transform: `translateX(${d * 5}px) rotate(${d * 9}deg)` }} />;
               })}
             </div>
             <Pile count={r.tricksTaken[s]} back={back} />
@@ -272,7 +278,7 @@ export function Table({ view: v, names, back, onMove, onMenu, error }: Props) {
         <div className="left">{t('talon')}: {r.talonLeft}</div>
         {r.trumpReveal && (
           <div className="left">
-            {t('trumpChanged', { name: names[r.trumpReveal.player] })}{' '}
+            {t('newTrump')}{' '}
             <SuitBadge suit={suitOf(r.trumpReveal.card)} text={rankLabel(r.trumpReveal.card)} />
           </div>
         )}
@@ -295,12 +301,13 @@ export function Table({ view: v, names, back, onMove, onMenu, error }: Props) {
             ))}
           </div>
         ))}
+        {trick && trick.circle > 1 && <div className="trick-label"><span>{t('circle', { n: trick.circle })}</span></div>}
         <div className="plays">
           {shownPlays.map((p, i) => (
             <div key={`${p.circle}-${i}`} className={`play ${p.kind}${collecting ? '' : ' fly'}`} style={collecting ? undefined : offset(posOf(p.player))}>
-              <div className="cards">
+              <div className={`cards${i === topIndex ? ' glow' : ''}`}>
                 {p.kind !== 'cover' && p.cards
-                  ? p.cards.map((c) => <Card key={c} c={c} small glow={i === topIndex} />)
+                  ? p.cards.map((c) => <Card key={c} c={c} small />)
                   : Array.from({ length: p.count }, (_, k) => <Back key={k} back={back} small />)}
               </div>
               <div className="who">{p.player === me ? t('you') : names[p.player]}</div>
@@ -309,16 +316,15 @@ export function Table({ view: v, names, back, onMove, onMenu, error }: Props) {
         </div>
       </div>
 
-      {note && <div className="note">{note}</div>}
-
+      
       <div className="mybar">
         {trick && trick.inTheme.includes(me) && <span className="hot">{t('inTheme')}</span>}
-        {r.dealer === me && <span>{t('dealer')}</span>}
-        <span className={`status${myTurn ? ' mine' : ''}${hint || error ? ' err' : ''}`}>{hint ?? error ?? status}</span>
+        {r.dealer === me && <span className="dealer">{t('dealer')}</span>}
+        <span className={`status${myTurn ? ' mine' : ''}${hint || error ? ' err' : ''}`}>{hint ?? error ?? (note && !myTurn ? note : status)}</span>
         <Pile count={r.tricksTaken[me]} back={back} />
       </div>
 
-      <div className={`hand${myTurn ? ' active' : ''}`}>
+      <div className={`hand${myTurn ? ' active' : ''}`} style={{ '--n': hand.length } as React.CSSProperties}>
         {hand.map((c, i) => {
           const d = i - (hand.length - 1) / 2;
           const sel = selected.includes(c);
