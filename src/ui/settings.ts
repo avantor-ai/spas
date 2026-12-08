@@ -30,7 +30,11 @@ const KEY = 'spas.settings';
 export function loadSettings(): Settings {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+    if (raw) {
+      const s: Settings = { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+      if (s.back === 'blue') s.back = 'black';
+      return s;
+    }
   } catch {
     /* хранилище недоступно — берём настройки по умолчанию */
   }

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { type GameConfig, type Mode } from '../engine';
+import type { Auth } from './auth';
 import { BACKS, backUrl } from './backs';
 import { t } from './i18n';
 import { loadSettings, saveSettings } from './settings';
@@ -30,9 +31,12 @@ interface Props {
   onOffline: () => void;
   onCreate: (name: string, config: GameConfig) => void;
   onJoin: (name: string, code: string) => void;
+  auth: Auth | null;
+  onAuth: () => void;
+  onProfile: () => void;
 }
 
-export function Home({ initialCode, onOffline, onCreate, onJoin }: Props) {
+export function Home({ initialCode, onOffline, onCreate, onJoin, auth, onAuth, onProfile }: Props) {
   const [name, setName] = useState(loadName);
   const [screen, setScreen] = useState<'menu' | 'create' | 'join'>(initialCode ? 'join' : 'menu');
   const [code, setCode] = useState(initialCode);
@@ -46,6 +50,7 @@ export function Home({ initialCode, onOffline, onCreate, onJoin }: Props) {
   };
 
   const withName = (fn: (n: string) => void) => {
+    if (auth) return fn(auth.user.username);
     const n = name.trim();
     if (!n) {
       setNeedName(true);
@@ -55,7 +60,16 @@ export function Home({ initialCode, onOffline, onCreate, onJoin }: Props) {
     fn(n);
   };
 
-  const nameField = (
+  const nameField = auth ? (
+    <button className="account" onClick={onProfile}>
+      <span className="me-avatar sm">{auth.user.username[0]?.toUpperCase()}</span>
+      <span className="acc-text">
+        <b>{auth.user.username}</b>
+        <small>{t('openProfile')}</small>
+      </span>
+      <span className="chev">›</span>
+    </button>
+  ) : (
     <>
       <label>{t('yourName')}</label>
       <input
@@ -69,14 +83,15 @@ export function Home({ initialCode, onOffline, onCreate, onJoin }: Props) {
         }}
       />
       {needName && <p className="hint err">{t('enterName')}</p>}
+      <button className="acc-link" onClick={onAuth}>{t('signInForRating')}</button>
     </>
   );
 
   if (screen === 'create') {
     return (
       <div className="setup">
-        <h1>{t('title')}</h1>
-        <p className="sub">{t('createRoom')}</p>
+        <Logo small />
+        <h2 className="screen-title">{t('createRoom')}</h2>
         {nameField}
         <label>{t('mode')}</label>
         <Choice<Mode>
@@ -103,8 +118,8 @@ export function Home({ initialCode, onOffline, onCreate, onJoin }: Props) {
     const ok = /^\d{4}$/.test(code);
     return (
       <div className="setup">
-        <h1>{t('title')}</h1>
-        <p className="sub">{t('joinRoom')}</p>
+        <Logo small />
+        <h2 className="screen-title">{t('joinRoom')}</h2>
         {nameField}
         <label>{t('roomCode')}</label>
         <input
@@ -126,12 +141,22 @@ export function Home({ initialCode, onOffline, onCreate, onJoin }: Props) {
 
   return (
     <div className="setup home">
-      <h1>{t('title')}</h1>
-      <p className="sub">{t('subtitle')}</p>
-      {nameField}
-      <button className="primary" onClick={() => withName(() => setScreen('create'))}>{t('createRoom')}</button>
-      <button className="primary alt" onClick={() => withName(() => setScreen('join'))}>{t('joinRoom')}</button>
-      <button className="primary ghost" onClick={onOffline}>{t('playOffline')}</button>
+      <Logo />
+      <div className="panel">{nameField}</div>
+      <div className="menu">
+        <button className="primary" onClick={() => withName(() => setScreen('create'))}>
+          <Icon d="M12 5v14M5 12h14" />
+          {t('createRoom')}
+        </button>
+        <button className="primary alt" onClick={() => withName(() => setScreen('join'))}>
+          <Icon d="M10 4 8 20M16 4l-2 16M4 9h16M3 15h16" />
+          {t('joinRoom')}
+        </button>
+        <button className="primary ghost" onClick={onOffline}>
+          <Icon d="M12 3v3M7 8h10a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-5a3 3 0 0 1 3-3ZM9 13h.01M15 13h.01" />
+          {t('playOffline')}
+        </button>
+      </div>
       <p className="credits">{t('credits')}</p>
     </div>
   );
@@ -150,5 +175,29 @@ function BackPicker({ value, onPick }: { value: string; onPick: (b: (typeof BACK
         ))}
       </div>
     </>
+  );
+}
+
+/** Логотип: веер из трёх карт и название. */
+export function Logo({ small }: { small?: boolean }) {
+  const cards = ['AS', 'KH', '6C'];
+  return (
+    <div className={`logo${small ? ' small' : ''}`}>
+      <div className="logo-fan">
+        {cards.map((c, i) => (
+          <img key={c} src={`${import.meta.env.BASE_URL}cards/${c}.svg`} alt="" style={{ '--i': i - 1 } as React.CSSProperties} />
+        ))}
+      </div>
+      <h1>{t('title')}</h1>
+      <p className="sub">{t('subtitle')}</p>
+    </div>
+  );
+}
+
+function Icon({ d }: { d: string }) {
+  return (
+    <svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={d} />
+    </svg>
   );
 }

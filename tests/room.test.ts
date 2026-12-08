@@ -122,3 +122,62 @@ describe('комната', () => {
     expect(c.last('state')!.view.me).toBe(turnSeat);
   });
 });
+
+describe('комната и аккаунты', () => {
+  it('в конце партии записывает результат всех игроков с аккаунтами, даже ушедших', async () => {
+    const { timers } = manualTimers();
+    const room = new Room('7', { mode: '2v2', shaqa: 'C' }, timers);
+    const calls: unknown[] = [];
+    room.onGameOver = async (mode, players) => {
+      calls.push({ mode, players });
+      return new Map(players.map((p) => [p.userId, p.won ? 10 : -10]));
+    };
+    const a = client();
+    const b = client();
+    const g = client();
+    const ma = room.join('A', undefined, a.send, 11);
+    room.join('B', undefined, b.send, 22);
+    room.join('Гость', undefined, g.send);
+    expect(() => room.join('A2', undefined, client().send, 11)).toThrow('другого устройства');
+    room.setBot(ma.id, 3, true);
+    room.start(ma.id);
+    expect(a.last('room')!.room.registered).toEqual([true, true, false, false]);
+
+    room.leave(ma.id); // ушёл — за него бот, но результат всё равно его
+    const game = room.game!;
+    game.phase = 'gameOver';
+    game.losers = [0];
+    game.penalties = [24, 6];
+    (room as unknown as { record(): void }).record();
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(calls).toEqual([
+      {
+        mode: '2v2',
+        players: [
+          { userId: 11, side: 0, won: false, goat: true, penalties: 24 },
+          { userId: 22, side: 1, won: true, goat: false, penalties: 6 },
+        ],
+      },
+    ]);
+    expect(b.last('room')!.room.ratings).toEqual([-10, 10, null, null]);
+  });
+});
+
+describe('готовность', () => {
+  it('повторное «Готов» не откладывает следующую раздачу', () => {
+    const { timers, runOne, pending } = manualTimers();
+    const room = new Room('8', { mode: '1v1', shaqa: null }, timers);
+    const ma = room.join('A', undefined, client().send);
+    const mb = room.join('B', undefined, client().send);
+    room.start(ma.id);
+    room.game!.phase = 'roundOver';
+    room.markReady(ma.id);
+    room.markReady(mb.id);
+    expect(pending()).toBe(1);
+    room.markReady(mb.id);
+    room.markReady(ma.id);
+    expect(pending()).toBe(1);
+    expect(runOne()).toBe(true);
+  });
+});

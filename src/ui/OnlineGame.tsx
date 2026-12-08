@@ -49,6 +49,12 @@ export function OnlineGame({ intent, onExit }: { intent: Intent; onExit: () => v
     .filter(({ s, i }) => s.kind === 'human' && s.connected && !o.room!.ready[i])
     .map(({ s }) => s.name);
   const iAmReady = o.room.ready[me];
+  const myRating = o.room.ratings[me];
+  const ratingLine = over && myRating !== null && myRating !== undefined && (
+    <p className={`rating-change${myRating > 0 ? ' up' : myRating < 0 ? ' down' : ''}`}>
+      {myRating === 0 ? t('ratingSame') : t('ratingChange', { d: myRating > 0 ? `+${myRating}` : String(myRating) })}
+    </p>
+  );
 
   return (
     <>
@@ -69,11 +75,14 @@ export function OnlineGame({ intent, onExit }: { intent: Intent; onExit: () => v
           onNewGame={() => undefined}
           action={
             over ? (
-              o.you.host ? (
+              <>
+              {ratingLine}
+              {o.you.host ? (
                 <button className="primary" onClick={() => o.send({ t: 'start' })}>{t('newGame')}</button>
               ) : (
                 <p className="muted">{t('waitHostNewGame')}</p>
-              )
+              )}
+              </>
             ) : iAmReady ? (
               <p className="muted">{t('waitingFor', { names: waiting.join(', ') })}</p>
             ) : (

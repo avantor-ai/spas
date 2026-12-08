@@ -286,7 +286,7 @@ export function Table({ view: v, names, back, onMove, onMenu, error }: Props) {
 
       <div
         key={collecting ? `collect-${tricksDone}` : `trick-${tricksDone}`}
-        className={`trick${collecting ? ' collect' : ''}`}
+        className={`trick${collecting ? ' collect' : ''}${collecting && (v.phase === 'roundOver' || v.phase === 'gameOver') ? ' final' : ''}`}
         style={collecting ? offset(posOf(r.lastTrick!.winner)) : undefined}
       >
         {oldCircles.map((plays, ci) => (

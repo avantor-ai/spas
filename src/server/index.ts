@@ -2,11 +2,14 @@
 // Запуск: npm run server (разработка) или npm start (после npm run build).
 
 import { createReadStream, existsSync, statSync } from 'node:fs';
-import { createServer } from 'node:http';
+import { createServer, type ServerResponse } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
 import { WebSocket, WebSocketServer } from 'ws';
 import { type GameConfig, MODES, RuleError } from '../engine';
 import type { ClientMsg, ServerMsg } from '../shared/protocol';
+import { Accounts } from './accounts';
+import { handleApi } from './api';
+import { openDb } from './db';
 import { Room } from './room';
 
 const PORT = Number(process.env.PORT ?? 8787);
@@ -16,6 +19,15 @@ const ROOM_TTL_MS = 30 * 60 * 1000;
 const MAX_ROOMS = 2000;
 
 const rooms = new Map<string, Room>();
+
+// аккаунты: Supabase (DATABASE_URL) или встроенная база в памяти
+let accounts: Accounts | null = null;
+openDb()
+  .then((db) => {
+    accounts = new Accounts(db);
+    console.log(process.env.DATABASE_URL ? 'Спас: база данных подключена' : 'Спас: DATABASE_URL не задан — аккаунты хранятся только в памяти');
+  })
+  .catch((e) => console.error('Спас: база данных недоступна', e));
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -31,7 +43,26 @@ const TYPES: Record<string, string> = {
 // ───────────── статика ─────────────
 
 const server = createServer((req, res) => {
-  const url = new URL(req.url ?? '/', 'http://x');
+  if ((req.url ?? '').startsWith('/api/')) {
+    handleApi(req, res, accounts).catch((e) => {
+      console.error('Ошибка API', e);
+      if (!res.headersSent) res.writeHead(500);
+      res.end();
+    });
+    return;
+  }
+  try {
+    serveStatic(req.url ?? '/', res);
+  } catch (e) {
+    // битый адрес (например «/%E0») не должен ронять сервер
+    console.error('Ошибка запроса', req.url, e);
+    if (!res.headersSent) res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' });
+    res.end('Неверный запрос');
+  }
+});
+
+function serveStatic(rawUrl: string, res: ServerResponse): void {
+  const url = new URL(rawUrl, 'http://x');
   if (url.pathname === '/health') {
     res.writeHead(200, { 'content-type': 'text/plain' }).end(`ok, комнат: ${rooms.size}`);
     return;
@@ -49,10 +80,21 @@ const server = createServer((req, res) => {
   const type = TYPES[extname(file)] ?? 'application/octet-stream';
   const cache = file.includes(`${join('dist', 'assets')}`) ? 'public, max-age=31536000, immutable' : 'no-cache';
   res.writeHead(200, { 'content-type': type, 'cache-control': cache });
-  createReadStream(file).pipe(res);
-});
+  const stream = createReadStream(file);
+  stream.on('error', (e) => {
+    console.error('Ошибка чтения файла', file, e);
+    res.destroy();
+  });
+  stream.pipe(res);
+}
 
 // ───────────── комнаты ─────────────
+
+/** Конец онлайн-партии: статистика и рейтинг игроков с аккаунтами. */
+async function recordGame(...args: Parameters<Accounts['recordGame']>) {
+  if (!accounts) return new Map<number, number>();
+  return accounts.recordGame(...args);
+}
 
 function newCode(): string {
   for (;;) {
@@ -82,6 +124,8 @@ wss.on('connection', (ws: WebSocket) => {
     if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m));
   };
 
+  // сообщения одного игрока обрабатываем строго по очереди (вход проверяет аккаунт в базе)
+  let queue = Promise.resolve();
   ws.on('message', (data) => {
     let msg: ClientMsg;
     try {
@@ -89,22 +133,29 @@ wss.on('connection', (ws: WebSocket) => {
     } catch {
       return;
     }
+    queue = queue.then(() => handle(msg));
+  });
+
+  const handle = async (msg: ClientMsg) => {
     try {
       switch (msg.t) {
         case 'create': {
           if (rooms.size >= MAX_ROOMS) throw new RuleError('Сервер переполнен, попробуйте позже');
           if (room && memberId) room.leave(memberId);
+          const user = await accounts?.userByToken(msg.auth);
           room = new Room(newCode(), validConfig(msg.config));
+          room.onGameOver = recordGame;
           rooms.set(room.code, room);
-          memberId = room.join(cleanName(msg.name), undefined, send).id;
+          memberId = room.join(cleanName(user?.username ?? msg.name), undefined, send, user?.id).id;
           break;
         }
         case 'join': {
           const r = rooms.get(String(msg.code).trim());
           if (!r) throw new RuleError('Комната не найдена. Проверьте код.');
           if (room && memberId && room !== r) room.leave(memberId);
+          const user = await accounts?.userByToken(msg.auth);
           room = r;
-          memberId = r.join(cleanName(msg.name), typeof msg.token === 'string' ? msg.token : undefined, send).id;
+          memberId = r.join(cleanName(user?.username ?? msg.name), typeof msg.token === 'string' ? msg.token : undefined, send, user?.id).id;
           break;
         }
         default: {
@@ -128,7 +179,9 @@ wss.on('connection', (ws: WebSocket) => {
         send({ t: 'error', message: 'Что-то пошло не так' });
       }
     }
-  });
+  };
+
+  ws.on('error', (e) => console.error('Ошибка WebSocket', e));
 
   ws.on('close', () => {
     if (room && memberId) room.disconnect(memberId);
@@ -145,3 +198,17 @@ setInterval(() => {
 }, 25_000);
 
 server.listen(PORT, () => console.log(`Спас: сервер на http://localhost:${PORT}`));
+
+// Последняя линия защиты: случайная ошибка пишется в лог, а не закрывает все комнаты.
+process.on('uncaughtException', (e) => console.error('Необработанная ошибка', e));
+process.on('unhandledRejection', (e) => console.error('Необработанный промис', e));
+
+// pm2 при перезапуске шлёт SIGINT/SIGTERM: аккуратно закрываем соединения.
+for (const sig of ['SIGINT', 'SIGTERM'] as const) {
+  process.on(sig, () => {
+    console.log(`Спас: получен ${sig}, останавливаюсь`);
+    for (const ws of wss.clients) ws.close(1012, 'Сервер перезапускается');
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 3000).unref();
+  });
+}

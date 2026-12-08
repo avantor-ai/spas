@@ -1,7 +1,8 @@
 // Три рубашки, нарисованные с нуля в SVG: чёрная с золотом, бело-синяя, красная с золотом.
 
 export type BackKind = 'black' | 'blue' | 'red';
-export const BACKS: BackKind[] = ['black', 'blue', 'red'];
+/** Бело-синюю убрали из выбора (не понравилась); рисунок остаётся для старых настроек. */
+export const BACKS: BackKind[] = ['black', 'red'];
 
 const STYLE: Record<BackKind, { bg: string; fg: string; fg2: string }> = {
   black: { bg: '#1c2230', fg: '#d4a72c', fg2: '#8a6a12' },

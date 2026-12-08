@@ -8,8 +8,8 @@ export type ClientMove =
   | { type: 'endTrick' };
 
 export type ClientMsg =
-  | { t: 'create'; name: string; config: GameConfig }
-  | { t: 'join'; code: string; name: string; token?: string }
+  | { t: 'create'; name: string; config: GameConfig; auth?: string }
+  | { t: 'join'; code: string; name: string; token?: string; auth?: string }
   | { t: 'sit'; seat: number }
   | { t: 'bot'; seat: number; on: boolean }
   | { t: 'start' }
@@ -32,6 +32,10 @@ export interface RoomInfo {
   started: boolean;
   /** Кто нажал «Готов» после раздачи (по местам). */
   ready: boolean[];
+  /** Изменение рейтинга по местам после партии (null — гость или бот). */
+  ratings: (number | null)[];
+  /** Кто на каком месте играет со своим аккаунтом. */
+  registered: boolean[];
 }
 
 export type ServerMsg =

@@ -2,7 +2,7 @@
 // каждому игроку отправляется только его вид стола (viewFor).
 
 import { randomBytes } from 'node:crypto';
-import { type GameConfig, type GameState, MODES, RuleError, applyAction, createGame, viewFor } from '../engine';
+import { type GameConfig, type GameState, type Mode, MODES, RuleError, applyAction, createGame, sideOf, viewFor } from '../engine';
 import { autoMove } from '../shared/autoplay';
 import { BOT_NAMES, type ClientMove, type RoomInfo, type ServerMsg } from '../shared/protocol';
 
@@ -19,7 +19,14 @@ interface Member {
   name: string;
   seat: number | null;
   send: ((m: ServerMsg) => void) | null; // null — отключился
+  /** Аккаунт игрока (если вошёл). */
+  userId?: number;
 }
+
+export type GameOverHook = (
+  mode: Mode,
+  players: { userId: number; side: number; won: boolean; goat: boolean; penalties: number }[],
+) => Promise<Map<number, number>>;
 
 /** Пауза перед следующей раздачей, когда все нажали «Готов». */
 const NEXT_ROUND_PAUSE = 400;
@@ -35,6 +42,12 @@ export class Room {
   private timer: unknown = null;
   /** Когда в комнате последний раз кто-то был (для уборки пустых комнат). */
   lastActive = Date.now();
+  /** Записать итог партии (статистика, рейтинг). */
+  onGameOver: GameOverHook | null = null;
+  /** Аккаунты по местам на начало партии: ушедший игрок всё равно получает результат. */
+  private participants: (number | null)[] = [];
+  private ratingChanges: (number | null)[] = [];
+  private recorded = false;
 
   constructor(
     readonly code: string,
@@ -53,13 +66,18 @@ export class Room {
   // ───────────── люди ─────────────
 
   /** Вход в комнату; с токеном — возвращение на своё место после обрыва связи. */
-  join(name: string, token: string | undefined, send: (m: ServerMsg) => void): Member {
+  join(name: string, token: string | undefined, send: (m: ServerMsg) => void, userId?: number): Member {
     let m = token ? [...this.members.values()].find((x) => x.token === token) : undefined;
     if (m) {
       m.send = send;
       if (name) m.name = name;
+      if (userId !== undefined && m.userId === undefined && !this.game) m.userId = userId;
     } else {
-      m = { id: newId(), token: newId(), name, seat: null, send };
+      // один аккаунт — одно место в комнате
+      if (userId !== undefined && [...this.members.values()].some((x) => x.userId === userId && x.send)) {
+        throw new RuleError('Вы уже в этой комнате с другого устройства');
+      }
+      m = { id: newId(), token: newId(), name, seat: null, send, userId };
       this.members.set(m.id, m);
       if (!this.hostId) this.hostId = m.id;
       // садим на первое свободное место, если партия ещё не началась
@@ -134,6 +152,9 @@ export class Room {
     }
     this.game = createGame(this.config, { seed: Date.now() });
     this.ready.fill(false);
+    this.participants = Array.from({ length: this.seatCount }, (_, s) => (this.bots[s] ? null : this.occupant(s)?.userId ?? null));
+    this.ratingChanges = new Array(this.seatCount).fill(null);
+    this.recorded = false;
     this.broadcast();
     this.schedule();
   }
@@ -148,7 +169,8 @@ export class Room {
 
   markReady(id: string): void {
     const m = this.need(id);
-    if (!this.game || this.game.phase !== 'roundOver' || m.seat === null) return;
+    // повторное «Готов» ничего не меняет (иначе каждый раз откладывало бы следующую раздачу)
+    if (!this.game || this.game.phase !== 'roundOver' || m.seat === null || this.ready[m.seat]) return;
     this.ready[m.seat] = true;
     this.broadcast();
     this.schedule();
@@ -157,6 +179,7 @@ export class Room {
   private apply(action: Parameters<typeof applyAction>[1]): void {
     this.game = applyAction(this.game!, action);
     if (this.game.phase === 'roundOver') this.ready.fill(false);
+    if (this.game.phase === 'gameOver') this.record();
     this.broadcast();
     this.schedule();
   }
@@ -187,6 +210,27 @@ export class Room {
     }, auto.delay);
   }
 
+  /** Итог партии — в статистику игроков с аккаунтами. */
+  private record(): void {
+    const g = this.game!;
+    if (this.recorded || !this.onGameOver) return;
+    this.recorded = true;
+    const mode = this.config.mode;
+    const players = this.participants.flatMap((userId, seat) => {
+      if (userId === null) return [];
+      const side = sideOf(mode, seat);
+      const goat = g.losers.includes(side);
+      return [{ userId, side, won: !goat, goat, penalties: g.penalties[side] }];
+    });
+    if (players.length === 0) return;
+    this.onGameOver(mode, players)
+      .then((changes) => {
+        this.ratingChanges = this.participants.map((u) => (u === null ? null : changes.get(u) ?? null));
+        this.broadcast();
+      })
+      .catch((e) => console.error('Не удалось записать партию', e));
+  }
+
   // ───────────── рассылка ─────────────
 
   names(): string[] {
@@ -207,6 +251,8 @@ export class Room {
       hostId: this.hostId,
       started: this.game !== null,
       ready: [...this.ready],
+      ratings: [...this.ratingChanges],
+      registered: Array.from({ length: this.seatCount }, (_, s) => this.occupant(s)?.userId !== undefined),
       seats: Array.from({ length: this.seatCount }, (_, s) => {
         const m = this.occupant(s);
         if (m) return { kind: 'human' as const, name: m.name, connected: m.send !== null };

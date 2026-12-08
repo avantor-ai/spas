@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { GameConfig, PlayerView } from '../engine';
 import type { ClientMsg, RoomInfo, ServerMsg } from '../shared/protocol';
+import { loadAuth } from './auth';
 
 const SESSION_KEY = 'spas.online';
 
@@ -77,9 +78,10 @@ export function useOnline(intent: Intent): Online {
         attempts = 0;
         setConnected(true);
         const s = session.current;
-        if (s) sock.send(JSON.stringify({ t: 'join', code: s.code, name: intent.name, token: s.token } satisfies ClientMsg));
-        else if (intent.kind === 'create') sock.send(JSON.stringify({ t: 'create', name: intent.name, config: intent.config } satisfies ClientMsg));
-        else if (intent.kind === 'join') sock.send(JSON.stringify({ t: 'join', code: intent.code, name: intent.name } satisfies ClientMsg));
+        const auth = loadAuth()?.token;
+        if (s) sock.send(JSON.stringify({ t: 'join', code: s.code, name: intent.name, token: s.token, auth } satisfies ClientMsg));
+        else if (intent.kind === 'create') sock.send(JSON.stringify({ t: 'create', name: intent.name, config: intent.config, auth } satisfies ClientMsg));
+        else if (intent.kind === 'join') sock.send(JSON.stringify({ t: 'join', code: intent.code, name: intent.name, auth } satisfies ClientMsg));
       };
       sock.onmessage = (e) => {
         const m = JSON.parse(String(e.data)) as ServerMsg;

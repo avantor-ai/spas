@@ -27,3 +27,8 @@ export function afterTrickMs(draws: { reveal: boolean }[]): number {
 export function dealMs(cards: number): number {
   return cards * DEAL_STEP + FLY_MS;
 }
+
+/** Последняя взятка раздачи лежит на столе дольше, чтобы было видно, кто бил и кто закрыл. */
+export const FINAL_COLLECT_MS = 3200;
+/** Итоги раздачи показываем, когда последняя взятка уже уехала. */
+export const RESULTS_DELAY = FINAL_COLLECT_MS + 400;
