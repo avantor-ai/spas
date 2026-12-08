@@ -75,9 +75,9 @@ button:disabled { opacity: 0.45; cursor: default; }
 .talon .left { font-size: 11px; opacity: .85; }
 
 .trick { position: absolute; left: 25%; right: 25%; top: 36%; z-index: 3; }
-.play.fly { animation: fly-in .45s ease-out; }
+.play.fly { animation: fly-in .38s ease-out; }
 @keyframes fly-in { from { transform: translate(var(--fx), var(--fy)) scale(.5); opacity: .2; } to { transform: none; opacity: 1; } }
-.trick.collect { animation: collect 1.6s ease-in forwards; }
+.trick.collect { animation: collect 1.3s ease-in forwards; }
 @keyframes collect { 0%, 55% { transform: none; opacity: 1; } 100% { transform: translate(var(--fx), var(--fy)) scale(.25); opacity: 0; } }
 .earlier { font-size: 11px; opacity: .8; margin-bottom: 4px; }
 .plays { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; }
@@ -155,7 +155,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 
 /* ── Раздача и добор ── */
 .flights { position: absolute; inset: 0; pointer-events: none; z-index: 8; }
-.flight { position: absolute; width: var(--sw); aspect-ratio: 5 / 7; margin: calc(var(--sw) * -0.7) 0 0 calc(var(--sw) * -0.5); border-radius: 4px; box-shadow: 0 2px 6px rgba(0,0,0,.4); opacity: 0; animation: flight .45s ease-in-out both; }
+.flight { position: absolute; width: var(--sw); aspect-ratio: 5 / 7; margin: calc(var(--sw) * -0.7) 0 0 calc(var(--sw) * -0.5); border-radius: 4px; box-shadow: 0 2px 6px rgba(0,0,0,.4); opacity: 0; animation: flight .38s ease-in-out both; }
 @keyframes flight {
   0% { opacity: 0; transform: none; }
   8% { opacity: 1; transform: none; }
@@ -204,7 +204,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .bubble { top: -26px; z-index: 4; }
 .minifan img { left: 10px; }
 .tags span.dealer, .mybar span.dealer { background: #fff; color: #1b5e20; font-weight: 700; }
-.trick.collect.final { animation-duration: 3.2s; }
+.trick.collect.final { animation-duration: 2.8s; }
 
 /* ═══════════ Новый вид меню и итогов ═══════════ */
 :root {
@@ -362,3 +362,56 @@ html, body { background: var(--ink); }
 .rating-change { text-align: center; font-weight: 900; font-size: 18px; margin: 0 0 12px; }
 .rating-change.up { color: #6ee7b7; }
 .rating-change.down { color: #ff8a80; }
+
+/* ── Открытые столы ── */
+.tables { margin-top: 8px; }
+.table-item { background: var(--glass); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin-bottom: 10px; }
+.table-item.busy { opacity: .6; }
+.ti-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.ti-mode { font-weight: 900; font-size: 16px; }
+.ti-meta { font-size: 12px; color: var(--soft); }
+.ti-seats { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.ti-seat { font-size: 13px; font-weight: 700; padding: 3px 9px; border-radius: 9px; background: var(--glass-2); }
+.ti-seat.human { background: rgba(52,211,153,.18); color: #a7f3d0; }
+.ti-seat.bot { color: var(--soft); }
+.ti-seat.empty { background: none; border: 1px dashed var(--line); color: var(--soft); font-weight: 600; }
+.ti-foot { display: flex; justify-content: space-between; align-items: center; }
+.ti-state { font-size: 12px; color: var(--soft); }
+.btn-sm.join { background: linear-gradient(180deg, var(--gold-1), var(--gold-2)); color: #3a2500; border: none; font-weight: 800; padding: 7px 16px; }
+.btn-sm.join:disabled { background: var(--glass-2); color: var(--soft); }
+
+/* ── Показ нового козыря ── */
+.reveal-show {
+  position: absolute; left: 50%; top: 44%; z-index: 9; display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 16px 22px 14px; border-radius: 22px; background: rgba(6,22,16,.88); border: 1px solid rgba(255,224,138,.35);
+  box-shadow: 0 20px 50px rgba(0,0,0,.6); backdrop-filter: blur(6px); white-space: nowrap; pointer-events: none;
+  opacity: 0; transform: translate(-50%, -50%); animation-name: reveal-show; animation-timing-function: ease-out; animation-fill-mode: both;
+}
+.rs-title { font-weight: 800; font-size: 15px; color: var(--gold-1); }
+.rs-card { width: 96px; aspect-ratio: 5/7; border-radius: 8px; background: #fff; box-shadow: 0 0 0 3px var(--gold-2), 0 10px 26px rgba(0,0,0,.5); }
+.rs-suit { font-weight: 800; font-size: 15px; display: flex; align-items: center; gap: 6px; }
+@keyframes reveal-show {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.6) rotateY(90deg); }
+  14% { opacity: 1; transform: translate(-50%, -50%) scale(1.06) rotateY(0); }
+  22%, 85% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(.9); }
+}
+
+/* ── «Двойная!» в начале раздачи ── */
+.mult-banner {
+  position: absolute; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  pointer-events: none; background: radial-gradient(closest-side, rgba(0,0,0,.55), transparent); animation: mult-in 2.6s ease-out both;
+}
+.mb-big {
+  font-size: min(19vw, 92px); font-weight: 900; letter-spacing: 1px; line-height: 1; text-transform: uppercase;
+  background: linear-gradient(180deg, #fff3c4, #ffcc33 45%, #ff7a1a); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 6px 0 rgba(120,40,0,.55)) drop-shadow(0 0 30px rgba(255,160,40,.6));
+}
+.mb-sub { margin-top: 10px; font-weight: 800; font-size: 16px; background: #ff5a5f; padding: 5px 14px; border-radius: 12px; }
+@keyframes mult-in {
+  0% { opacity: 0; transform: scale(2.2); }
+  12% { opacity: 1; transform: scale(.92); }
+  18% { transform: scale(1.04); }
+  24%, 82% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.1); }
+}

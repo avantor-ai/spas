@@ -5,7 +5,7 @@ import {
 } from '../engine';
 import { type BackKind, backUrl } from './backs';
 import { t } from './i18n';
-import { COLLECT_MS, DEAL_STEP, FLY_MS, drawDelay } from '../shared/timing';
+import { COLLECT_MS, DEAL_STEP, FLY_MS, REVEAL_HOLD, drawDelay } from '../shared/timing';
 
 /** Где лежит прикуп (откуда летят карты добора). */
 const TALON_POS: [number, number] = [9, 56];
@@ -105,10 +105,25 @@ export function Table({ view: v, names, back, onMove, onMenu, error }: Props) {
   useEffect(() => setSelected([]), [handKey]);
   useEffect(() => setHint(null), [selected.join(','), handKey]);
 
+  // Новый козырь не выдаём раньше времени: рука и метка «козырь» меняются,
+  // только когда игрок, взявший карту, показал её всем.
+  const revealing = !r.trick && r.lastTrick !== null && r.lastDraw.some((d) => d.reveal);
+  const revealIdx = r.lastDraw.findIndex((d) => d.reveal);
+  // запасной таймер; обычно козырь меняется по началу анимации показа карты (ниже)
+  const revealAt = revealing ? drawDelay(revealIdx, revealIdx) + FLY_MS + 1500 : 0;
+  const [shownTrump, setShownTrump] = useState(r.trump);
+  useEffect(() => {
+    if (r.trump === shownTrump) return;
+    if (!revealAt) return setShownTrump(r.trump);
+    const id = setTimeout(() => setShownTrump(r.trump), revealAt);
+    return () => clearTimeout(id);
+  }, [r.trump, revealAt]);
+  const trumpShown = shownTrump === r.trump;
+
   const hand = useMemo(() => {
-    const order: Suit[] = (['S', 'C', 'D', 'H'] as Suit[]).filter((s) => s !== r.trump).concat(r.trump);
+    const order: Suit[] = (['S', 'C', 'D', 'H'] as Suit[]).filter((s) => s !== shownTrump).concat(shownTrump);
     return [...r.hand].sort((a, b) => order.indexOf(suitOf(a)) - order.indexOf(suitOf(b)) || strength(a) - strength(b));
-  }, [r.hand, r.trump]);
+  }, [r.hand, shownTrump]);
 
   const toggle = (c: CardId) => {
     if (!myTurn) return;
@@ -213,7 +228,14 @@ export function Table({ view: v, names, back, onMove, onMenu, error }: Props) {
     return () => clearTimeout(id);
   }, [collecting, tricksDone]);
   let note = '';
-  if (collecting && noteDone !== tricksDone) note = r.lastTrick!.winner === me ? t('tookTrickMe') : t('tookTrick', { name: names[r.lastTrick!.winner] });
+  // в начале раздачи — кто сдаёт (со 2-й раздачи это тот, кто взял последнюю карту) и кто ходит первым
+  if (dealing && playing) {
+    const key = r.dealer === me ? (r.number > 1 ? 'dealInfoMeLast' : 'dealInfoMe') : r.number > 1 ? 'dealInfoLast' : 'dealInfo';
+    note = t(key, {
+      dealer: names[r.dealer],
+      leader: r.turn === me ? t('youLead') : names[r.turn],
+    });
+  } else if (collecting && noteDone !== tricksDone) note = r.lastTrick!.winner === me ? t('tookTrickMe') : t('tookTrick', { name: names[r.lastTrick!.winner] });
 
   const bubble = (seat: number) =>
     lastPlay && lastPlay.player === seat ? (
@@ -273,10 +295,10 @@ export function Table({ view: v, names, back, onMove, onMenu, error }: Props) {
           <div className={r.talonLeft > 1 ? 'faceup-top' : ''}><Card c={r.faceUp} small /></div>
         )}
         <div className="trump">
-          <SuitBadge suit={r.trump} /> {t('trump')}
+          <SuitBadge suit={shownTrump} /> {t('trump')}
         </div>
         <div className="left">{t('talon')}: {r.talonLeft}</div>
-        {r.trumpReveal && (
+        {r.trumpReveal && trumpShown && (
           <div className="left">
             {t('newTrump')}{' '}
             <SuitBadge suit={suitOf(r.trumpReveal.card)} text={rankLabel(r.trumpReveal.card)} />
@@ -320,7 +342,7 @@ export function Table({ view: v, names, back, onMove, onMenu, error }: Props) {
       <div className="mybar">
         {trick && trick.inTheme.includes(me) && <span className="hot">{t('inTheme')}</span>}
         {r.dealer === me && <span className="dealer">{t('dealer')}</span>}
-        <span className={`status${myTurn ? ' mine' : ''}${hint || error ? ' err' : ''}`}>{hint ?? error ?? (note && !myTurn ? note : status)}</span>
+        <span className={`status${myTurn ? ' mine' : ''}${hint || error ? ' err' : ''}`}>{hint ?? error ?? (note && (!myTurn || dealing) ? note : status)}</span>
         <Pile count={r.tricksTaken[me]} back={back} />
       </div>
 
@@ -350,17 +372,36 @@ export function Table({ view: v, names, back, onMove, onMenu, error }: Props) {
             <img
               key={i}
               className="flight"
-              src={d.open && d.card ? cardUrl(d.card) : backUrl(back)}
+              src={d.open && d.card && !d.reveal ? cardUrl(d.card) : backUrl(back)}
               alt=""
               style={{ ...between(TALON_POS, posOf(d.player)), animationDelay: `${drawDelay(i, revealIndex)}ms` }}
             />
           ))}
           {revealIndex >= 0 && r.lastDraw[revealIndex].card && (
-            <div className="reveal-banner" style={{ animationDelay: `${drawDelay(revealIndex, revealIndex) + FLY_MS / 2}ms` }}>
-              {r.lastDraw[revealIndex].player === me ? t('youRevealed') : t('trumpChanged', { name: names[r.lastDraw[revealIndex].player] })}{' '}
-              <SuitBadge suit={suitOf(r.lastDraw[revealIndex].card!)} text={rankLabel(r.lastDraw[revealIndex].card!)} />
+            <div
+              className="reveal-show"
+              onAnimationStart={() => {
+                const next = r.trump;
+                setTimeout(() => setShownTrump(next), 350);
+              }}
+              style={{ animationDelay: `${drawDelay(revealIndex, revealIndex) + FLY_MS}ms`, animationDuration: `${REVEAL_HOLD}ms` }}
+            >
+              <div className="rs-title">
+                {r.lastDraw[revealIndex].player === me ? t('youRevealed') : t('trumpChanged', { name: names[r.lastDraw[revealIndex].player] })}
+              </div>
+              <img className="rs-card" src={cardUrl(r.lastDraw[revealIndex].card!)} alt={cardLabel(r.lastDraw[revealIndex].card!)} />
+              <div className="rs-suit">
+                <SuitBadge suit={suitOf(r.lastDraw[revealIndex].card!)} /> {t('trump')}
+              </div>
             </div>
           )}
+        </div>
+      )}
+
+      {dealing && r.multiplier > 1 && (
+        <div key={`mult-${r.number}`} className="mult-banner">
+          <div className="mb-big">{r.multiplier <= 4 ? t(`mult.${r.multiplier}` as 'mult.2') : `×${r.multiplier}!`}</div>
+          <div className="mb-sub">{t('multSub', { m: r.multiplier })}</div>
         </div>
       )}
 

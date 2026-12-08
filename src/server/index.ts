@@ -6,7 +6,7 @@ import { createServer, type ServerResponse } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
 import { WebSocket, WebSocketServer } from 'ws';
 import { type GameConfig, MODES, RuleError } from '../engine';
-import type { ClientMsg, ServerMsg } from '../shared/protocol';
+import type { ClientMsg, ServerMsg, TableListItem } from '../shared/protocol';
 import { Accounts } from './accounts';
 import { handleApi } from './api';
 import { openDb } from './db';
@@ -43,6 +43,11 @@ const TYPES: Record<string, string> = {
 // ───────────── статика ─────────────
 
 const server = createServer((req, res) => {
+  if (req.method === 'GET' && (req.url ?? '').split('?')[0] === '/api/rooms') {
+    res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+    res.end(JSON.stringify(openTables()));
+    return;
+  }
   if ((req.url ?? '').startsWith('/api/')) {
     handleApi(req, res, accounts).catch((e) => {
       console.error('Ошибка API', e);
@@ -89,6 +94,18 @@ function serveStatic(rawUrl: string, res: ServerResponse): void {
 }
 
 // ───────────── комнаты ─────────────
+
+/** Столы, где кто-то есть: сначала те, куда можно сесть. */
+function openTables(): TableListItem[] {
+  const list: TableListItem[] = [];
+  for (const r of rooms.values()) {
+    if (r.connectedCount === 0) continue;
+    const info = r.info();
+    list.push({ code: info.code, config: info.config, started: info.started, seats: info.seats.map((s) => ({ kind: s.kind, name: s.name })) });
+  }
+  const free = (t: TableListItem) => (!t.started && t.seats.some((s) => s.kind === 'empty') ? 0 : 1);
+  return list.sort((a, b) => free(a) - free(b)).slice(0, 50);
+}
 
 /** Конец онлайн-партии: статистика и рейтинг игроков с аккаунтами. */
 async function recordGame(...args: Parameters<Accounts['recordGame']>) {

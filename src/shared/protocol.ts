@@ -43,4 +43,12 @@ export type ServerMsg =
   | { t: 'state'; view: PlayerView; names: string[] }
   | { t: 'error'; message: string };
 
+/** Стол в списке открытых столов на главном экране. */
+export interface TableListItem {
+  code: string;
+  config: GameConfig;
+  started: boolean;
+  seats: { kind: SeatInfo['kind']; name: string }[];
+}
+
 export const BOT_NAMES = ['Айдос', 'Ержан', 'Марат', 'Дана', 'Асель'];

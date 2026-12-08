@@ -1,15 +1,15 @@
 // Длительности анимаций. Стол и боты пользуются одними числами, чтобы боты ждали конца анимации.
 
 /** Карты взятки лежат, потом уезжают к забравшему (совпадает с CSS-анимацией collect). */
-export const COLLECT_MS = 1600;
+export const COLLECT_MS = 1300;
 /** Между картами добора. */
-export const DRAW_STEP = 300;
+export const DRAW_STEP = 240;
 /** Полёт одной карты. */
-export const FLY_MS = 450;
+export const FLY_MS = 380;
 /** Пауза на «открыл новый козырь». */
-export const REVEAL_HOLD = 1800;
+export const REVEAL_HOLD = 2200;
 /** Между картами раздачи. */
-export const DEAL_STEP = 80;
+export const DEAL_STEP = 65;
 
 /** Когда стартует i-я карта добора (после открытия козыря — пауза). */
 export function drawDelay(i: number, revealIndex: number): number {
@@ -29,6 +29,6 @@ export function dealMs(cards: number): number {
 }
 
 /** Последняя взятка раздачи лежит на столе дольше, чтобы было видно, кто бил и кто закрыл. */
-export const FINAL_COLLECT_MS = 3200;
+export const FINAL_COLLECT_MS = 2800;
 /** Итоги раздачи показываем, когда последняя взятка уже уехала. */
 export const RESULTS_DELAY = FINAL_COLLECT_MS + 400;

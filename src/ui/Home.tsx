@@ -1,6 +1,7 @@
 // Главный экран: имя, игра с ботами, создать комнату, войти по коду.
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import type { TableListItem } from '../shared/protocol';
 import { type GameConfig, type Mode } from '../engine';
 import type { Auth } from './auth';
 import { BACKS, backUrl } from './backs';
@@ -157,7 +158,57 @@ export function Home({ initialCode, onOffline, onCreate, onJoin, auth, onAuth, o
           {t('playOffline')}
         </button>
       </div>
+      <OpenTables onJoin={(code) => withName((n) => onJoin(n, code))} />
       <p className="credits">{t('credits')}</p>
+    </div>
+  );
+}
+
+/** Открытые столы: кто сидит, сколько мест свободно, вход одним нажатием. Обновляется каждые 5 секунд. */
+function OpenTables({ onJoin }: { onJoin: (code: string) => void }) {
+  const [tables, setTables] = useState<TableListItem[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      fetch(`${import.meta.env.BASE_URL}api/rooms`)
+        .then((r) => (r.ok ? r.json() : []))
+        .then((list: TableListItem[]) => alive && setTables(list))
+        .catch(() => alive && setTables([]));
+    load();
+    const id = setInterval(load, 5000);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, []);
+
+  return (
+    <div className="tables">
+      <label>{t('openTables')}</label>
+      {tables === null && <p className="hint center">{t('loading')}</p>}
+      {tables?.length === 0 && <p className="hint center">{t('noTables')}</p>}
+      {tables?.map((tb) => {
+        const free = tb.seats.filter((s) => s.kind === 'empty').length;
+        const canJoin = !tb.started && free > 0;
+        const shaqa = tb.config.shaqa === 'C' ? '6♣' : tb.config.shaqa === 'S' ? '6♠' : t('shaqa.none');
+        return (
+          <div key={tb.code} className={`table-item${canJoin ? '' : ' busy'}`}>
+            <div className="ti-head">
+              <span className="ti-mode">{t(`mode.${tb.config.mode}`)}</span>
+              <span className="ti-meta">{t('shaqa')}: {shaqa} · #{tb.code}</span>
+            </div>
+            <div className="ti-seats">
+              {tb.seats.map((s, i) => (
+                <span key={i} className={`ti-seat ${s.kind}`}>{s.kind === 'empty' ? t('freeSeat') : s.name}</span>
+              ))}
+            </div>
+            <div className="ti-foot">
+              <span className="ti-state">{tb.started ? t('tableInGame') : t('freeSeats', { n: free })}</span>
+              <button className="btn-sm join" disabled={!canJoin} onClick={() => onJoin(tb.code)}>{t('sit')}</button>
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }

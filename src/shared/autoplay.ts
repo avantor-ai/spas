@@ -5,11 +5,11 @@ import { type Action, type GameState, beatingSets, botAction, shaqaCard } from '
 import { afterTrickMs, dealMs } from './timing';
 
 /** Бот «думает» перед ходом. */
-export const BOT_DELAY = 1600;
+export const BOT_DELAY = 1300;
 /** Сколько показываем «побить нечем», прежде чем отдать взятку. */
-export const AUTO_PASS_DELAY = 1800;
+export const AUTO_PASS_DELAY = 1500;
 /** Пауза после анимации добора, прежде чем зайти. */
-export const AFTER_ANIM_PAUSE = 900;
+export const AFTER_ANIM_PAUSE = 700;
 
 const PLAYING = ['lead', 'respond', 'decide'];
 
